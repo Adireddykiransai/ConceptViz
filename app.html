@@ -1,0 +1,930 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { 
+  Brain, Sparkles, RefreshCw, Layers, GitMerge, GitPullRequest, Scale, Zap, 
+  CheckCircle2, Lightbulb, ChevronRight, Loader2, XCircle, Play, Trophy, 
+  Maximize2, X, BookOpen, Sliders, Quote, Pencil, Highlighter, Split,
+  Volume2, FastForward, ArrowRight, Printer, Eye, EyeOff, LayoutGrid,
+  Share2, Network, Hexagon, Component, Moon, Sun as SunIcon,
+  // Icon Set
+  User, Users, Globe, Sun, Cloud, Droplets, Flame, Wind,
+  TrendingUp, TrendingDown, DollarSign, Briefcase, Building, Home,
+  Cpu, Database, Smartphone, Wifi, Lock, Unlock, Key,
+  Heart, Activity, Eye as EyeIcon, Ear, Smile, Frown,
+  Search, Settings, Wrench, Hammer, Trash, 
+  FileText, Image, Music, Video, Mail, MessageCircle,
+  Clock, Calendar, MapPin, Navigation, Compass,
+  Target, Award, Star, Flag, Shield, AlertTriangle, Info,
+  Leaf, Flower, TreeDeciduous, Mountain, 
+  ShoppingCart, CreditCard, Gift, Package, Truck,
+  Filter, ArrowDown, ArrowUp, Menu, Atom, MousePointer2,
+  // Biology Specific
+  Dna, Microscope, FlaskConical, TestTube, Bone, Skull, Bug, Fish, PawPrint, Wheat, Egg
+} from 'lucide-react';
+
+// --- 🔑 API CONFIGURATION ---
+// PASTE YOUR GOOGLE GEMINI API KEY HERE
+const HARDCODED_API_KEY = ""; 
+
+// --- UTILS ---
+
+const speak = (text) => {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1.1;
+  utterance.pitch = 1.0;
+  window.speechSynthesis.speak(utterance);
+};
+
+// Generates a random "hand-drawn" border radius
+const organicBorder = () => {
+  const r = (min, max) => Math.floor(Math.random() * (max - min + 1) + min);
+  return `${r(95, 100)}% ${r(90, 98)}% ${r(95, 100)}% ${r(90, 98)}% / ${r(90, 98)}% ${r(95, 100)}% ${r(90, 98)}% ${r(95, 100)}%`;
+};
+
+// Procedural Curve Generator (Cubic Bezier with Jitter)
+const getSketchyPath = (x1, y1, x2, y2) => {
+  const dist = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const midX = (x1 + x2) / 2;
+  const midY = (y1 + y2) / 2;
+  
+  const offset = dist * 0.15; 
+  const cpX = midX + Math.cos(angle - Math.PI/2) * offset + (Math.random() - 0.5) * 20;
+  const cpY = midY + Math.sin(angle - Math.PI/2) * offset + (Math.random() - 0.5) * 20;
+
+  return `M ${x1} ${y1} Q ${cpX} ${cpY} ${x2} ${y2}`;
+};
+
+// --- VISUAL THEMES ---
+
+const THEMES = {
+  notebook: {
+    name: 'notebook',
+    bg: 'bg-slate-50',
+    canvas: 'bg-white',
+    text: 'text-slate-900',
+    subtext: 'text-slate-500',
+    border: 'border-slate-900',
+    stroke: '#1e293b',
+    accent: 'bg-indigo-600',
+    highlight: 'bg-yellow-300',
+    shadow: 'shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]',
+    cardBg: 'white',
+    cardHover: 'hover:bg-yellow-50',
+    grid: 'linear-gradient(#94a3b8 1px, transparent 1px), linear-gradient(90deg, #94a3b8 1px, transparent 1px)'
+  },
+  blackboard: {
+    name: 'blackboard',
+    bg: 'bg-stone-900',
+    canvas: 'bg-[#2a2a2a]',
+    text: 'text-stone-100',
+    subtext: 'text-stone-400',
+    border: 'border-stone-300',
+    stroke: '#e7e5e4',
+    accent: 'bg-yellow-400 text-stone-900',
+    highlight: 'bg-blue-500 text-white',
+    shadow: 'shadow-[4px_4px_0px_0px_rgba(255,255,255,0.15)]',
+    cardBg: '#333',
+    cardHover: 'hover:bg-[#444]',
+    grid: 'radial-gradient(rgba(255,255,255,0.1) 1px, transparent 1px)'
+  }
+};
+
+// --- ICON MAPPING SYSTEM ---
+
+const IconMap = {
+  // Biology & Medical
+  biology: Dna, dna: Dna, gene: Dna, genetics: Dna, life: Dna, evolution: Dna,
+  microscope: Microscope, lab: Microscope, research: Microscope, cell: Microscope,
+  chemistry: FlaskConical, chemical: FlaskConical, reaction: FlaskConical,
+  experiment: TestTube, test: TestTube, sample: TestTube,
+  bone: Bone, skeleton: Bone, anatomy: Bone, fossil: Bone,
+  death: Skull, poison: Skull, toxic: Skull, extinct: Skull,
+  animal: PawPrint, mammal: PawPrint, pet: PawPrint, species: PawPrint, zoo: PawPrint,
+  insect: Bug, bug: Bug, virus: Bug, bacteria: Bug, parasite: Bug,
+  fish: Fish, marine: Fish, ocean: Fish, water: Droplets,
+  plant: Leaf, botany: Leaf, photosynthesis: Sun,
+  agriculture: Wheat, food: Wheat, crop: Wheat, harvest: Wheat,
+  birth: Egg, origin: Egg, embryo: Egg, start: Egg,
+
+  // General
+  user: User, people: Users, society: Users, group: Users, team: Users,
+  world: Globe, earth: Globe, global: Globe,
+  sun: Sun, energy: Sun, light: Sun, heat: Flame, fire: Flame, burn: Flame,
+  moon: Moon, night: Moon,
+  cloud: Cloud, storm: Cloud,
+  rain: Droplets, liquid: Droplets,
+  wind: Wind, air: Wind,
+  mountain: Mountain, stone: Mountain,
+  science: Atom, atom: Atom,
+  money: DollarSign, cash: DollarSign, cost: DollarSign, profit: DollarSign,
+  business: Briefcase, work: Briefcase,
+  growth: TrendingUp, increase: TrendingUp,
+  decline: TrendingDown, decrease: TrendingDown,
+  building: Building, city: Building,
+  home: Home,
+  tech: Cpu, chip: Cpu, computer: Cpu,
+  data: Database,
+  phone: Smartphone,
+  internet: Wifi, network: Wifi,
+  security: Lock,
+  key: Key,
+  health: Heart,
+  body: Activity,
+  vision: EyeIcon,
+  sound: Ear,
+  happy: Smile,
+  sad: Frown,
+  search: Search,
+  setting: Settings,
+  tool: Wrench, fix: Wrench,
+  delete: Trash,
+  text: FileText,
+  image: Image,
+  video: Video,
+  mail: Mail,
+  time: Clock,
+  date: Calendar,
+  place: MapPin,
+  direction: Compass,
+  goal: Target,
+  win: Trophy,
+  star: Star,
+  danger: AlertTriangle,
+  info: Info, idea: Lightbulb, think: Brain,
+  filter: Filter,
+  default: null
+};
+
+const getIcon = (keyword) => {
+  if (!keyword) return IconMap.default;
+  const key = keyword.toLowerCase().trim();
+  if (IconMap[key]) return IconMap[key];
+  const foundKey = Object.keys(IconMap).find(k => key.includes(k));
+  return foundKey ? IconMap[foundKey] : IconMap.default;
+};
+
+// --- API CONFIGURATION ---
+
+const SYSTEM_PROMPT = `
+You are a world-class visual educator.
+Goal: Create simple, memorable diagrams for ANY concept.
+
+STEP 1: CHOOSE DIAGRAM TYPE
+- CYCLE (Loops)
+- COMPARISON (A vs B)
+- HIERARCHY (Trees)
+- PYRAMID (Levels)
+- FUNNEL (Filters)
+- MATRIX (2x2 Grids)
+- NETWORK (Webs/Systems)
+
+STEP 2: SIMPLIFY CONTENT (ELI5)
+- Definition: Explain like I'm 5 years old.
+- Nodes: 4-8 steps max.
+  - Label: 1-3 words.
+  - Icon Keyword: Visual noun (e.g., "sun", "DNA").
+  - Emoji: Fallback visual.
+  - Quick: Simple, rhythmic English (max 8 words).
+  - Deep: 1 clear sentence.
+  - Hook: A fun analogy.
+
+OUTPUT JSON:
+{
+  "type": "NETWORK",
+  "title": "Concept",
+  "definition": "Simple definition...",
+  "visual_metaphor": "Why this shape matches...",
+  "nodes": [{ "id": 1, "label": "L", "icon": "i", "emoji": "e", "quick": "q", "deep": "d", "hook": "h" }],
+  "quiz": [{ "question": "q", "answer": "a" }],
+  "memory_story": "Story...",
+  "related_topics": ["A", "B"]
+}
+`;
+
+const generateExplanation = async (userConcept, apiKey) => {
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: userConcept }] }],
+          generationConfig: { responseMimeType: "application/json" },
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        }),
+      }
+    );
+    if (!response.ok) throw new Error('Failed to generate content. Check API Key.');
+    const data = await response.json();
+    return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+};
+
+// --- GEOMETRY & LAYOUT ---
+
+const useContainerDimensions = (myRef) => {
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const getDimensions = () => ({
+      width: myRef.current?.offsetWidth || 0,
+      height: myRef.current?.offsetHeight || 0
+    });
+    const handleResize = () => setDimensions(getDimensions());
+    if (myRef.current) setDimensions(getDimensions());
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [myRef]);
+  return dimensions;
+};
+
+// --- VISUAL COMPONENTS ---
+
+const DetailModal = ({ node, onClose, theme }) => {
+  if (!node) return null;
+  const iconKey = node.icon ? node.icon.toLowerCase().trim() : '';
+  const LucideIcon = IconMap[iconKey] || Object.values(IconMap).find((v, i) => Object.keys(IconMap)[i] === iconKey);
+  
+  return (
+    <div 
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div 
+        className={`${theme.name === 'blackboard' ? 'bg-[#333]' : 'bg-white'} border-4 ${theme.border} ${theme.shadow} rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 relative`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className={`${theme.highlight} border-b-4 ${theme.border} p-6 flex justify-between items-start shrink-0`}>
+          <div className="flex items-center gap-4">
+            <div className={`${theme.name === 'blackboard' ? 'bg-black text-white' : 'bg-slate-900 text-white'} w-12 h-12 flex items-center justify-center rounded-lg transform -rotate-3 text-2xl shadow-sm shrink-0`}>
+               {LucideIcon ? <LucideIcon className="w-6 h-6" /> : (node.emoji || <CheckCircle2 className="w-6 h-6" />)}
+            </div>
+            <div>
+              <h3 className={`${theme.name === 'blackboard' ? 'text-black' : 'text-slate-900'} text-xs font-black uppercase tracking-wider`}>Deep Dive</h3>
+              <h2 className={`text-2xl font-black ${theme.name === 'blackboard' ? 'text-black' : 'text-slate-900'} leading-tight`}>{node.label}</h2>
+            </div>
+          </div>
+          <button 
+            onClick={onClose} 
+            className={`bg-transparent border-2 ${theme.name === 'blackboard' ? 'border-black text-black hover:bg-black/10' : 'border-slate-900 text-slate-900 hover:bg-slate-100'} p-1.5 rounded-full transition-colors z-50`}
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+        
+        <div className={`p-8 ${theme.name === 'blackboard' ? 'bg-[#333]' : 'bg-white'} relative overflow-y-auto`}>
+          <div className="mb-6 relative z-10">
+            <div className="flex justify-between items-center mb-2">
+              <h4 className={`text-sm font-black ${theme.subtext} uppercase tracking-wide`}>The Concept</h4>
+              <button onClick={(e) => { e.stopPropagation(); speak(node.deep); }} className={`${theme.subtext} hover:${theme.text} transition-colors`}>
+                <Volume2 className="w-5 h-5" />
+              </button>
+            </div>
+            <p className={`${theme.text} text-lg leading-relaxed font-medium`}>
+              {node.deep}
+            </p>
+          </div>
+          
+          <div 
+            className={`${theme.name === 'blackboard' ? 'bg-blue-900/30 border-blue-500/50' : 'bg-blue-50 border-blue-400'} border-2 border-dashed p-4 flex gap-4 items-start relative z-10 transform -rotate-1 shadow-sm mt-4 rounded-xl`}
+          >
+            <div className="text-blue-500 shrink-0">
+              <Lightbulb className="w-6 h-6 fill-current" />
+            </div>
+            <div>
+              <h4 className="text-blue-500 font-bold text-sm mb-1 uppercase">Memory Hook</h4>
+              <p className={`${theme.text} text-lg font-handwriting italic`}>"{node.hook}"</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const NodeCard = ({ node, index, onClick, isDeepMode, isFlashcard, theme, customStyle = {} }) => {
+  const iconKey = node.icon ? node.icon.toLowerCase().trim() : '';
+  const LucideIcon = IconMap[iconKey] || Object.values(IconMap).find((v, i) => Object.keys(IconMap)[i] === iconKey);
+  const [revealed, setRevealed] = useState(!isFlashcard);
+
+  useEffect(() => { setRevealed(!isFlashcard); }, [isFlashcard]);
+
+  return (
+    <div 
+      onClick={(e) => { if (isFlashcard && !revealed) { e.stopPropagation(); setRevealed(true); } else { onClick(node); } }}
+      className={`group cursor-pointer p-3 md:p-4 border-2 ${theme.border} ${theme.shadow} hover:shadow-none hover:-translate-y-1 transition-all text-center relative flex flex-col items-center justify-center gap-2 h-full min-w-[120px] md:min-w-[140px]`}
+      style={{ 
+        borderRadius: organicBorder(), 
+        backgroundColor: isFlashcard && !revealed ? (theme.name === 'blackboard' ? '#444' : '#f1f5f9') : (theme.name === 'blackboard' ? '#333' : 'white'),
+        ...customStyle
+      }}
+    >
+      <div className={`absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 md:w-8 md:h-8 ${theme.accent} ${theme.name === 'blackboard' ? 'text-black' : 'text-white'} rounded-full flex items-center justify-center text-xs md:text-sm font-black border-2 ${theme.border} z-10 shadow-sm`}>
+        {index + 1}
+      </div>
+
+      {isFlashcard && !revealed ? (
+        <div className="flex flex-col items-center animate-in zoom-in">
+          <div className={`${theme.name === 'blackboard' ? 'bg-white/10' : 'bg-slate-200'} p-2 md:p-3 rounded-full mb-1`}>
+            <Quote className={`w-5 h-5 md:w-6 md:h-6 ${theme.subtext}`} />
+          </div>
+          <span className={`text-[10px] md:text-xs font-bold ${theme.subtext} uppercase tracking-widest`}>Tap</span>
+        </div>
+      ) : (
+        <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 w-full relative z-10">
+          <div className={`p-2 rounded-full border border-dashed ${theme.border} inline-flex items-center justify-center mb-1 w-10 h-10 md:w-12 md:h-12 text-xl md:text-2xl ${theme.text}`}>
+            {LucideIcon ? <LucideIcon className="w-5 h-5 md:w-6 md:h-6" /> : (node.emoji || <CheckCircle2 className="w-5 h-5 md:w-6 md:h-6" />)}
+          </div>
+          <h4 className={`font-black ${theme.text} text-xs md:text-sm uppercase leading-tight mb-1 relative inline-block`}>{node.label}</h4>
+          <p className={`text-[10px] md:text-xs ${theme.subtext} font-medium leading-tight px-1 line-clamp-4 ${isDeepMode ? 'text-left' : ''}`}>
+            {isDeepMode ? node.deep : node.quick}
+          </p>
+        </div>
+      )}
+      {!isFlashcard && <button onClick={(e) => { e.stopPropagation(); speak(isDeepMode ? node.deep : node.quick); }} className={`absolute top-2 right-2 ${theme.subtext} hover:${theme.text} transition-colors opacity-0 group-hover:opacity-100`}><Volume2 className="w-3 h-3 md:w-4 md:h-4" /></button>}
+    </div>
+  );
+};
+
+// --- DIAGRAM RENDERERS ---
+
+const svgPathStyle = { strokeDasharray: 1000, strokeDashoffset: 1000, animation: 'draw 2.5s ease-out forwards' };
+
+const CycleDiagram = ({ nodes, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  const containerRef = useRef(null);
+  const { width } = useContainerDimensions(containerRef);
+  const isWide = width > 600;
+  const radiusX = isWide ? 260 : 180;
+  const radiusY = isWide ? 260 : 240;
+  const center = { x: Math.max(width / 2, 350), y: isWide ? 300 : 350 };
+  const height = isWide ? 600 : 750;
+
+  return (
+    <div ref={containerRef} style={{ height: `${height}px` }} className={`relative w-full overflow-x-auto overflow-y-hidden select-none ${theme.canvas} rounded-3xl border-2 ${theme.border}`}>
+      <div className="min-w-[700px] h-full relative">
+        <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: theme.grid, backgroundSize: '20px 20px' }}></div>
+        <svg className="absolute inset-0 w-full h-full pointer-events-none">
+          <defs><marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill={theme.stroke} /></marker></defs>
+          {nodes.map((_, i) => {
+            const angle = (i * 2 * Math.PI) / nodes.length - Math.PI / 2;
+            const nextAngle = ((i + 1) * 2 * Math.PI) / nodes.length - Math.PI / 2;
+            const x1 = center.x + radiusX * Math.cos(angle);
+            const y1 = center.y + radiusY * Math.sin(angle);
+            const x2 = center.x + radiusX * Math.cos(nextAngle);
+            const y2 = center.y + radiusY * Math.sin(nextAngle);
+            const pathData = getSketchyPath(x1, y1, x2, y2);
+            return <path key={i} d={pathData} fill="none" stroke={theme.stroke} strokeWidth="2.5" strokeLinecap="round" markerEnd="url(#arrowhead)" style={svgPathStyle} />;
+          })}
+        </svg>
+        <div className={`absolute transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center ${theme.canvas} rounded-full w-32 h-32 border-[3px] ${theme.border} shadow-lg z-10`}>
+          <RefreshCw className={`w-8 h-8 ${theme.text} mb-1`} />
+          <span className={`text-[10px] font-black ${theme.text} uppercase tracking-wider`}>Cycle</span>
+        </div>
+        {nodes.map((node, i) => {
+          const angle = (i * 2 * Math.PI) / nodes.length - Math.PI / 2;
+          const x = center.x + radiusX * Math.cos(angle);
+          const y = center.y + radiusY * Math.sin(angle);
+          return (
+            <div key={i} className="absolute transform -translate-x-1/2 -translate-y-1/2 w-48 z-20" style={{ left: x, top: y }}>
+              <NodeCard node={node} index={i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const NetworkDiagram = ({ nodes, title, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  const containerRef = useRef(null);
+  const { width } = useContainerDimensions(containerRef);
+  const center = { x: Math.max(width / 2, 400), y: 350 };
+  return (
+    <div ref={containerRef} style={{ height: '700px' }} className={`relative w-full overflow-x-auto overflow-y-hidden ${theme.canvas} rounded-3xl border-2 ${theme.border}`}>
+      <div className="min-w-[800px] h-full relative">
+        <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
+          {nodes.map((_, i) => {
+            const radius = 220 + (i % 2) * 60; const angle = i * 2.4;
+            const x = center.x + radius * Math.cos(angle); const y = center.y + radius * Math.sin(angle);
+            const pathData = getSketchyPath(center.x, center.y, x, y);
+            return <path key={i} d={pathData} stroke={theme.stroke} strokeWidth="2" strokeDasharray="6 6" style={{ ...svgPathStyle, animationDuration: '3s' }} />;
+          })}
+        </svg>
+        <div className="absolute transform -translate-x-1/2 -translate-y-1/2 z-10" style={{ left: center.x, top: center.y }}>
+          <div className={`${theme.canvas} px-6 py-4 rounded-full border-4 ${theme.border} shadow-xl flex flex-col items-center justify-center w-40 h-40 text-center animate-pulse`}>
+            <Network className={`w-8 h-8 ${theme.text} mb-2`} />
+            <span className={`font-black text-xs uppercase tracking-wide leading-tight ${theme.text}`}>{title}</span>
+          </div>
+        </div>
+        {nodes.map((node, i) => {
+          const radius = 220 + (i % 2) * 60; const angle = i * 2.4;
+          const x = center.x + radius * Math.cos(angle); const y = center.y + radius * Math.sin(angle);
+          return (
+            <div key={i} className="absolute transform -translate-x-1/2 -translate-y-1/2 w-48 animate-in zoom-in duration-700" style={{ left: x, top: y, animationDelay: `${i * 150}ms` }}>
+               <NodeCard node={node} index={i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const ConceptMapDiagram = ({ nodes, title, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  const containerRef = useRef(null);
+  const { width } = useContainerDimensions(containerRef);
+  const isWide = width > 600;
+  const rx = isWide ? 380 : 220; const ry = isWide ? 280 : 340; 
+  const center = { x: Math.max(width / 2, isWide ? 450 : 300), y: isWide ? 350 : 400 };
+  
+  return (
+    <div ref={containerRef} style={{ height: isWide ? '600px' : '700px' }} className={`relative w-full overflow-x-auto overflow-y-hidden ${theme.canvas} rounded-3xl border-2 ${theme.border}`}>
+      <div className="min-w-[800px] h-full relative">
+        <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
+          {nodes.map((_, i) => {
+            const angle = -Math.PI / 2 + ((i) / nodes.length) * 2 * Math.PI;
+            const x = center.x + rx * Math.cos(angle); const y = center.y + ry * Math.sin(angle);
+            const pathData = getSketchyPath(center.x, center.y, x, y);
+            return <path key={i} d={pathData} stroke={theme.stroke} strokeWidth="2.5" strokeLinecap="round" style={svgPathStyle} />;
+          })}
+        </svg>
+        <div className="absolute transform -translate-x-1/2 -translate-y-1/2 z-10" style={{ left: center.x, top: center.y }}>
+          <div className={`${theme.canvas} px-6 py-4 rounded-xl border-4 ${theme.border} shadow-xl flex flex-col items-center transform -rotate-1 max-w-[220px]`}>
+            <Brain className={`w-6 h-6 ${theme.text} mb-2`} />
+            <span className={`font-black text-xs uppercase tracking-wide truncate text-center w-full ${theme.text}`}>{title}</span>
+          </div>
+        </div>
+        {nodes.map((node, i) => {
+          const angle = -Math.PI / 2 + ((i) / nodes.length) * 2 * Math.PI;
+          const x = center.x + rx * Math.cos(angle); const y = center.y + ry * Math.sin(angle);
+          return (
+            <div key={i} className="absolute transform -translate-x-1/2 -translate-y-1/2 w-56 animate-in fade-in slide-in-from-bottom-4 duration-700" style={{ left: x, top: y, animationDelay: `${i * 100}ms` }}>
+               <NodeCard node={node} index={i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const PyramidDiagram = ({ nodes, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  const reversedNodes = [...nodes].reverse(); 
+  return (
+    <div className="w-full max-w-lg mx-auto py-8 px-4 flex flex-col items-center gap-1 relative">
+      {reversedNodes.map((node, i) => {
+        const widthPercent = 30 + ((i + 1) / nodes.length) * 70;
+        return (
+          <div key={i} className="w-full flex justify-center z-10 animate-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: `${i * 100}ms` }}>
+             <div style={{ width: `${widthPercent}%` }}>
+               <NodeCard node={node} index={nodes.length - 1 - i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} customStyle={{ borderRadius: '8px', borderBottom: '4px solid rgba(0,0,0,0.2)' }} />
+             </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const FunnelDiagram = ({ nodes, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  return (
+    <div className="w-full max-w-lg mx-auto py-8 px-4 flex flex-col items-center gap-1 relative">
+      {nodes.map((node, i) => {
+        const widthPercent = 100 - (i * (80 / nodes.length)); 
+        return (
+          <div key={i} className="w-full flex justify-center z-10 animate-in slide-in-from-top-4 duration-700" style={{ animationDelay: `${i * 100}ms` }}>
+             <div style={{ width: `${widthPercent}%` }}>
+               <NodeCard node={node} index={i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} customStyle={{ borderRadius: '4px', clipPath: 'polygon(2% 0, 98% 0, 95% 100%, 5% 100%)', border: 'none' }} />
+             </div>
+          </div>
+        );
+      })}
+      <div className="w-12 h-12 bg-slate-900 rounded-b-xl mt-1 flex items-center justify-center text-white z-10"><ArrowDown className="w-6 h-6 animate-bounce" /></div>
+    </div>
+  );
+};
+
+const ComparisonDiagram = ({ nodes, title, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  const mid = Math.ceil(nodes.length / 2);
+  const leftNodes = nodes.slice(0, mid);
+  const rightNodes = nodes.slice(mid);
+  return (
+    <div className={`relative w-full overflow-hidden ${theme.canvas} rounded-3xl border-2 ${theme.border} p-4 md:p-8 flex flex-col md:flex-row gap-8`}>
+      <div className={`absolute left-1/2 top-0 bottom-0 w-0.5 border-r-2 border-dashed ${theme.border} hidden md:block`}></div>
+      <div className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${theme.accent} font-black text-xl p-3 rounded-full border-4 ${theme.name === 'blackboard' ? 'border-stone-800' : 'border-white'} shadow-xl z-10 hidden md:block`}>VS</div>
+      <div className="flex-1 flex flex-col gap-4 z-10">
+         <h4 className={`text-center font-black ${theme.subtext} uppercase tracking-widest mb-2`}>Side A</h4>
+         {leftNodes.map((node, i) => <div key={i} className="animate-in slide-in-from-left-4 duration-500" style={{ animationDelay: `${i*100}ms` }}><NodeCard node={node} index={i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} /></div>)}
+      </div>
+      <div className="flex-1 flex flex-col gap-4 mt-4 md:mt-0 z-10">
+         <h4 className={`text-center font-black ${theme.subtext} uppercase tracking-widest mb-2`}>Side B</h4>
+         {rightNodes.map((node, i) => <div key={i} className="animate-in slide-in-from-right-4 duration-500" style={{ animationDelay: `${i*100}ms` }}><NodeCard node={node} index={mid + i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} /></div>)}
+      </div>
+    </div>
+  );
+};
+
+const MatrixDiagram = ({ nodes, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  const quadrantNodes = nodes.slice(0, 4); 
+  return (
+    <div className="w-full max-w-2xl mx-auto py-8 px-4 aspect-square flex flex-col relative min-h-[500px]">
+      <div className={`absolute inset-4 md:inset-8 border-2 ${theme.border} rounded-3xl overflow-hidden ${theme.canvas} ${theme.shadow}`}>
+         <div className={`absolute left-1/2 top-0 bottom-0 w-1 ${theme.name === 'blackboard' ? 'bg-white' : 'bg-slate-900'} -ml-0.5`}></div>
+         <div className={`absolute top-1/2 left-0 right-0 h-1 ${theme.name === 'blackboard' ? 'bg-white' : 'bg-slate-900'} -mt-0.5`}></div>
+      </div>
+      <div className="relative z-10 grid grid-cols-2 grid-rows-2 gap-4 md:gap-8 h-full w-full p-4 md:p-8">
+        {quadrantNodes.map((node, i) => (
+          <div key={i} className="flex items-center justify-center p-1 md:p-2 h-full w-full">
+             <NodeCard node={node} index={i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} customStyle={{ width: '100%', height: '100%', minHeight: '120px' }} />
+          </div>
+        ))}
+      </div>
+      <div className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${theme.name === 'blackboard' ? 'bg-white text-black' : 'bg-slate-900 text-white'} p-2 md:p-3 rounded-xl border-4 ${theme.border} shadow-xl z-20`}>
+        <LayoutGrid className="w-5 h-5 md:w-6 md:h-6" />
+      </div>
+    </div>
+  );
+};
+
+const TimelineDiagram = ({ nodes, onNodeClick, isDeepMode, isFlashcard, theme }) => {
+  return (
+    <div className="w-full max-w-xl mx-auto py-8 px-4 relative">
+      <div className="relative z-10">
+        <div className={`absolute left-8 top-0 bottom-0 w-1 ${theme.name === 'blackboard' ? 'bg-stone-600' : 'bg-slate-900'} border-r-2 border-dashed ${theme.border}`} />
+        {nodes.map((node, i) => (
+          <div key={i} className="relative pl-20 mb-8 last:mb-0 group animate-in slide-in-from-left-8 duration-500" style={{ animationDelay: `${i*150}ms` }}>
+            <div className={`absolute left-[22px] top-6 w-10 h-10 ${theme.canvas} border-[3px] ${theme.border} rounded-full flex items-center justify-center ${theme.shadow} z-10`}>
+                <span className={`text-sm font-black ${theme.text}`}>{i + 1}</span>
+            </div>
+            <NodeCard node={node} index={i} onClick={onNodeClick} isDeepMode={isDeepMode} isFlashcard={isFlashcard} theme={theme} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// --- QUIZ SECTION ---
+
+const QuizSection = ({ questions, theme }) => {
+  const [revealed, setRevealed] = useState({});
+  if (!questions || questions.length === 0) return null;
+  return (
+    <div className="mt-12 max-w-3xl mx-auto">
+      <div className={`${theme.name === 'blackboard' ? 'bg-[#333]' : 'bg-slate-900'} rounded-xl p-6 md:p-8 text-white relative shadow-2xl overflow-hidden border-b-8 ${theme.name === 'blackboard' ? 'border-[#222]' : 'border-slate-800'}`}>
+        <div className="absolute top-0 right-0 p-10 opacity-10 transform rotate-12"><Trophy className="w-32 h-32" /></div>
+        <div className="relative z-10">
+          <div className="flex items-center justify-between mb-8 border-b border-white/20 pb-4">
+            <h3 className="flex items-center gap-3 font-black text-2xl uppercase tracking-wider text-yellow-400"><Pencil className="w-6 h-6" /> Quiz Time</h3>
+            <span className={`text-xs font-bold ${theme.name === 'blackboard' ? 'text-black bg-white' : 'text-slate-900 bg-white'} px-3 py-1 rounded shadow-sm`}>3 Questions</span>
+          </div>
+          <div className="grid gap-4">
+            {questions.map((q, i) => (
+              <div key={i} className={`group ${theme.name === 'blackboard' ? 'bg-[#444]' : 'bg-slate-800'} border-2 border-white/10 rounded-lg overflow-hidden hover:border-yellow-400 transition-colors`}>
+                <div className="p-4 cursor-pointer flex items-center gap-4" onClick={() => setRevealed({ ...revealed, [i]: !revealed[i] })}>
+                  <span className={`w-8 h-8 rounded ${theme.name === 'blackboard' ? 'bg-[#555]' : 'bg-slate-700'} flex items-center justify-center font-black text-sm text-white border border-white/10`}>{i + 1}</span>
+                  <p className="flex-1 font-bold text-slate-200 text-sm">{q.question}</p>
+                  <ChevronRight className={`w-5 h-5 text-slate-500 transition-transform ${revealed[i] ? 'rotate-90 text-yellow-400' : ''}`} />
+                </div>
+                <div className={`${theme.name === 'blackboard' ? 'bg-[#333]' : 'bg-slate-900'} border-t border-white/10 transition-all duration-300 ${revealed[i] ? 'max-h-32 px-14 py-4' : 'max-h-0 py-0'}`}>
+                  <p className="text-green-400 text-sm font-bold flex gap-2"><CheckCircle2 className="w-4 h-4" /> {q.answer}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- STORY MODE COMPONENT ---
+
+const StoryBar = ({ story, theme }) => {
+  if (!story) return null;
+  return (
+    <div className="max-w-3xl mx-auto mt-8 animate-in fade-in slide-in-from-bottom-4 duration-700 delay-500">
+      <div className={`${theme.canvas} border-2 ${theme.border} border-dashed rounded-2xl p-6 relative overflow-hidden group hover:shadow-lg transition-all cursor-pointer`} onClick={() => speak(story)}>
+        <div className="flex items-start gap-4 relative z-10">
+          <div className={`${theme.name === 'blackboard' ? 'bg-white text-black' : 'bg-slate-900 text-white'} p-3 rounded-full border-2 ${theme.border} shadow-md shrink-0`}>
+            <Sparkles className="w-5 h-5 md:w-6 md:h-6" />
+          </div>
+          <div>
+            <h4 className={`font-black ${theme.text} uppercase text-xs tracking-widest mb-2`}>Memory Story Method</h4>
+            <p className={`text-base md:text-lg font-medium ${theme.text} leading-relaxed italic pr-8 md:pr-12`}>"{story}"</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const RelatedTopics = ({ topics, onSelect, theme }) => {
+  if (!topics || topics.length === 0) return null;
+  return (
+    <div className="mt-12 text-center animate-in fade-in duration-1000">
+      <p className={`text-xs font-bold uppercase tracking-widest mb-4 ${theme.subtext}`}>Keep Learning</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        {topics.map((topic, i) => (
+          <button 
+            key={i} 
+            onClick={() => onSelect(topic)}
+            className={`flex items-center gap-2 ${theme.canvas} border-2 ${theme.border} ${theme.text} hover:scale-105 px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm`}
+          >
+            {topic} <ArrowRight className="w-3 h-3" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// --- MAIN APP ---
+
+export default function App() {
+  const [concept, setConcept] = useState('');
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [selectedNode, setSelectedNode] = useState(null);
+  const [depthMode, setDepthMode] = useState('quick'); 
+  const [isFlashcard, setIsFlashcard] = useState(false);
+  const [themeMode, setThemeMode] = useState('notebook'); // 'notebook' or 'blackboard'
+  const [isApiKeyMissing, setIsApiKeyMissing] = useState(false);
+
+  const currentTheme = THEMES[themeMode];
+
+  const handleVisualize = async (topic = concept) => {
+    if (!topic.trim()) return;
+    
+    // Check if key is available before starting
+    const key = HARDCODED_API_KEY || localStorage.getItem('gemini_api_key');
+    if (!key) {
+      setIsApiKeyMissing(true);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setData(null);
+    setConcept(topic);
+    setDepthMode('quick');
+    setIsFlashcard(false);
+
+    const result = await generateExplanation(topic, key);
+    
+    if (result && result.nodes) {
+      setData(result);
+    } else {
+      setError("Could not generate diagram. Please check your API Key or try again.");
+    }
+    setLoading(false);
+  };
+
+  const handleSaveKey = (key) => {
+    localStorage.setItem('gemini_api_key', key);
+    setIsApiKeyMissing(false);
+    // Auto-retry if there was a concept waiting
+    if (concept) handleVisualize(concept);
+  };
+
+  const DiagramRenderer = () => {
+    if (!data) return null;
+    const { type, nodes, title } = data;
+    const props = { 
+      nodes, title, onNodeClick: setSelectedNode, isDeepMode: depthMode === 'deep', isFlashcard, theme: currentTheme
+    };
+
+    if (type.includes('CYCLE')) return <CycleDiagram {...props} />;
+    if (type.includes('COMPARISON')) return <ComparisonDiagram {...props} />;
+    if (type.includes('HIERARCHY') || type.includes('STRUCTURE')) return <ConceptMapDiagram {...props} />;
+    if (type.includes('PYRAMID')) return <PyramidDiagram {...props} />;
+    if (type.includes('FUNNEL')) return <FunnelDiagram {...props} />;
+    if (type.includes('MATRIX')) return <MatrixDiagram {...props} />;
+    if (type.includes('NETWORK')) return <NetworkDiagram {...props} />;
+    return <TimelineDiagram {...props} />;
+  };
+
+  return (
+    <div className={`min-h-screen ${currentTheme.bg} font-sans selection:bg-yellow-200 selection:text-slate-900 transition-colors duration-500`}>
+      
+      {/* HEADER */}
+      <header className={`${currentTheme.canvas} sticky top-0 z-40 border-b-2 ${currentTheme.border} shadow-sm transition-colors duration-500`}>
+        <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className={`${currentTheme.text === 'text-stone-100' ? 'bg-white text-black' : 'bg-slate-900 text-white'} p-1.5 rounded-md shadow-sm`}>
+              <Layers className="w-5 h-5" />
+            </div>
+            <span className={`font-black text-xl tracking-tight ${currentTheme.text}`}>Concept<span className="text-indigo-500 underline decoration-wavy decoration-2 underline-offset-4">Viz</span></span>
+          </div>
+          <div className="flex items-center gap-3">
+             <button onClick={() => setThemeMode(prev => prev === 'notebook' ? 'blackboard' : 'notebook')} className={`p-2 rounded-full transition-colors ${currentTheme.subtext} hover:${currentTheme.text} hover:bg-black/5`}>
+               {themeMode === 'notebook' ? <Moon className="w-5 h-5" /> : <SunIcon className="w-5 h-5" />}
+             </button>
+             <button onClick={() => window.print()} className={`p-2 rounded-full transition-colors ${currentTheme.subtext} hover:${currentTheme.text} hover:bg-black/5`} title="Print / Save PDF">
+               <Printer className="w-5 h-5" />
+             </button>
+             <span className={`text-sm font-bold ${themeMode === 'blackboard' ? 'text-black bg-yellow-400 border-white' : 'text-slate-900 bg-yellow-300 border-slate-900'} px-4 py-1.5 rounded-full border-2 shadow-sm`}>
+              Yaswanth
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-4 md:px-6 py-8 md:py-12 pb-32 print:p-0 print:max-w-none">
+        
+        {/* INPUT AREA */}
+        <div className={`transition-all duration-700 ease-in-out ${data ? 'mb-12' : 'min-h-[60vh] flex flex-col justify-center items-center text-center'} print:hidden`}>
+          {!data && (
+            <div className="mb-10 max-w-2xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700">
+              <div className="inline-block bg-green-100 text-green-800 px-4 py-1 rounded-full text-sm font-bold mb-4 border border-green-200 transform -rotate-2">
+                Ultimate Memory Engine 🚀
+              </div>
+              <h1 className={`text-4xl md:text-6xl font-black ${currentTheme.text} mb-6 tracking-tight leading-tight`}>
+                Learn Anything <br/>
+                <span className="bg-yellow-200 text-black px-2 transform rotate-1 inline-block border-2 border-black shadow-sm">Instantly</span>
+              </h1>
+              <p className={`text-xl ${currentTheme.subtext} font-medium`}>
+                Enter a topic. Get a Diagram, a Story, and a Quiz.
+              </p>
+            </div>
+          )}
+
+          <div className="w-full max-w-2xl relative group z-20">
+            <div className={`relative ${currentTheme.canvas} rounded-xl shadow-[8px_8px_0px_0px_rgba(0,0,0,0.1)] flex items-center p-2 border-2 ${currentTheme.border} transition-all duration-300`}>
+              <input 
+                type="text"
+                value={concept}
+                onChange={(e) => setConcept(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleVisualize(concept)}
+                placeholder="e.g. Photosynthesis, The Cold War, Matrix Multiplication..."
+                className={`flex-1 bg-transparent border-none focus:ring-0 text-lg px-4 py-4 placeholder:text-slate-400 ${currentTheme.text} font-bold`}
+              />
+              <button 
+                onClick={() => handleVisualize(concept)}
+                disabled={loading || !concept.trim()}
+                className={`${themeMode === 'blackboard' ? 'bg-white text-black' : 'bg-slate-900 text-white'} px-8 py-3.5 rounded-lg font-bold hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 border-2 border-transparent`}
+              >
+                {loading ? <Loader2 className="animate-spin w-5 h-5" /> : <Play className="w-5 h-5 fill-current" />}
+                <span className="hidden md:inline">{loading ? 'Thinking...' : 'Go'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ERROR */}
+        {error && (
+          <div className="max-w-md mx-auto mt-8 bg-red-50 text-red-600 p-4 rounded-xl flex items-center gap-3 border-2 border-red-100 animate-in fade-in font-bold">
+            <XCircle className="w-5 h-5" /> {error}
+          </div>
+        )}
+
+        {/* RESULTS CANVAS */}
+        {data && (
+          <div className="animate-in fade-in slide-in-from-bottom-8 duration-700">
+            
+            {/* VISUAL METAPHOR BANNER */}
+            {data.visual_metaphor && (
+              <div className="max-w-3xl mx-auto mb-4 animate-in fade-in slide-in-from-top-4 duration-500">
+                <div className={`${currentTheme.canvas} border-2 ${currentTheme.border} p-3 rounded-lg text-center flex items-center justify-center gap-2 shadow-sm`}>
+                  <Brain className={`w-4 h-4 text-indigo-500`} />
+                  <p className={`text-xs font-bold ${currentTheme.subtext} uppercase tracking-wide`}>
+                    Why this shape? <span className={`font-medium normal-case ${currentTheme.text}`}>{data.visual_metaphor}</span>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* DEFINITION CARD */}
+            {data.definition && (
+              <div className="max-w-3xl mx-auto mb-10 animate-in fade-in zoom-in-95 duration-500">
+                <div className={`${themeMode === 'blackboard' ? 'bg-[#333]' : 'bg-yellow-100'} border-b-4 border-r-4 ${themeMode === 'blackboard' ? 'border-[#222]' : 'border-yellow-300'} p-6 md:p-8 shadow-sm relative transform -rotate-1`}>
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-32 h-8 bg-white/20 rotate-1 shadow-sm border-l border-r border-white/30 backdrop-blur-sm"></div>
+                  
+                  <div className={`flex items-center justify-between mb-4 border-b-2 ${currentTheme.border} pb-2 border-opacity-20`}>
+                    <div className="flex items-center gap-3">
+                      <Highlighter className="w-6 h-6 text-yellow-500" />
+                      <h2 className={`text-xl font-black ${currentTheme.text} uppercase`}>
+                        Quick Definition
+                      </h2>
+                    </div>
+                    <button 
+                      onClick={() => speak(data.definition)}
+                      className={`p-2 rounded-full hover:bg-black/10 transition-colors ${currentTheme.text}`}
+                    >
+                      <Volume2 className="w-5 h-5" />
+                    </button>
+                  </div>
+                  
+                  <p className={`text-lg md:text-xl ${currentTheme.text} font-medium leading-relaxed font-serif`}>
+                    <span className={`font-black ${themeMode === 'blackboard' ? 'bg-white text-black' : 'bg-slate-900 text-white'} px-1 mr-1`}>{data.title}:</span>
+                    {data.definition}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* CONTROLS */}
+            <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4 print:hidden">
+              <div className={`inline-flex items-center gap-3 px-5 py-2 ${currentTheme.canvas} rounded-lg text-sm font-black uppercase tracking-widest shadow-sm border-2 ${currentTheme.border}`}>
+                <span className={`w-3 h-3 rounded-full bg-green-500 border-2 ${themeMode === 'blackboard' ? 'border-white' : 'border-slate-900'}`}></span>
+                <span className={currentTheme.subtext}>Mode:</span>
+                <span className={`${currentTheme.text} underline decoration-2 decoration-green-500`}>{data.type}</span>
+              </div>
+
+              {/* ACTION TOGGLES */}
+              <div className="flex gap-4 w-full md:w-auto justify-center">
+                <button 
+                  onClick={() => setIsFlashcard(!isFlashcard)}
+                  className={`flex items-center gap-2 px-4 md:px-6 py-2 rounded-full border-2 font-bold transition-all shadow-sm active:shadow-none active:translate-x-[2px] active:translate-y-[2px] ${isFlashcard ? 'bg-indigo-600 border-indigo-900 text-white' : `${currentTheme.canvas} ${currentTheme.border} ${currentTheme.text}`}`}
+                >
+                  {isFlashcard ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {isFlashcard ? 'Study' : 'Test'}
+                </button>
+
+                <div className={`${currentTheme.canvas} p-1 rounded-full border-2 ${currentTheme.border} shadow-sm flex items-center relative w-48`}>
+                   <div 
+                     className={`absolute top-1 bottom-1 w-[calc(50%-4px)] ${themeMode === 'blackboard' ? 'bg-white' : 'bg-slate-900'} rounded-full transition-all duration-300 ease-spring ${depthMode === 'quick' ? 'left-1' : 'left-[calc(50%+2px)]'}`} 
+                   />
+                   <button 
+                     onClick={() => setDepthMode('quick')}
+                     className={`flex-1 relative z-10 py-1.5 rounded-full text-xs font-black uppercase tracking-wide transition-colors ${depthMode === 'quick' ? (themeMode === 'blackboard' ? 'text-black' : 'text-white') : currentTheme.subtext}`}
+                   >
+                     ⚡ Fast
+                   </button>
+                   <button 
+                     onClick={() => setDepthMode('deep')}
+                     className={`flex-1 relative z-10 py-1.5 rounded-full text-xs font-black uppercase tracking-wide transition-colors flex items-center justify-center gap-2 ${depthMode === 'deep' ? (themeMode === 'blackboard' ? 'text-black' : 'text-white') : currentTheme.subtext}`}
+                   >
+                     Deep
+                   </button>
+                </div>
+              </div>
+            </div>
+
+            {/* DIAGRAM CONTAINER */}
+            <div className="relative mb-8">
+               <DiagramRenderer />
+               
+               {/* Helper Hint */}
+               <div className={`absolute -bottom-6 right-0 flex items-center gap-2 text-xs md:text-sm font-bold ${currentTheme.subtext} animate-bounce print:hidden`}>
+                 <Pencil className="w-4 h-4" /> {isFlashcard ? 'Tap to reveal answer' : 'Tap nodes to open detailed notes'}
+               </div>
+            </div>
+
+            {/* STORY BAR */}
+            <StoryBar story={data.memory_story} theme={currentTheme} />
+
+            <QuizSection questions={data.quiz} theme={currentTheme} />
+            
+            <RelatedTopics topics={data.related_topics} onSelect={handleVisualize} theme={currentTheme} />
+
+            <div className="mt-20 text-center print:hidden">
+              <button onClick={() => { setData(null); setConcept(''); }} className={`${currentTheme.canvas} border-2 ${currentTheme.border} hover:${currentTheme.text} ${currentTheme.subtext} font-bold text-sm flex items-center gap-2 mx-auto transition-all px-6 py-3 rounded-xl hover:shadow-lg`}>
+                <RefreshCw className="w-4 h-4" /> Draw New Diagram
+              </button>
+            </div>
+          </div>
+        )}
+
+      </main>
+
+      {/* DETAIL MODAL OVERLAY */}
+      {selectedNode && (
+        <DetailModal node={selectedNode} onClose={() => setSelectedNode(null)} theme={currentTheme} />
+      )}
+
+      {/* API KEY MODAL */}
+      {isApiKeyMissing && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full text-center">
+            <Key className="w-12 h-12 text-indigo-600 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">Setup API Key</h2>
+            <p className="text-slate-600 mb-6">To use this app locally, you need a Google Gemini API Key. It's free!</p>
+            <input 
+              type="password" 
+              placeholder="Paste Key Here..." 
+              className="w-full p-3 border-2 border-slate-200 rounded-xl mb-4 focus:border-indigo-600 outline-none font-mono"
+              onKeyDown={(e) => { if(e.key === 'Enter') handleSaveKey(e.target.value) }}
+            />
+            <button 
+              className="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition-colors"
+              onClick={() => handleSaveKey(document.querySelector('input[type="password"]').value)}
+            >
+              Save & Start Learning
+            </button>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="block mt-4 text-sm text-indigo-500 hover:underline">
+              Get a free key here →
+            </a>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}

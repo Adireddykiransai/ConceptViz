@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes float {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes flow-reverse {
+  to {
+    stroke-dashoffset: 20;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.5;
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+  }
+
+  70% {
+    transform: scale(1);
+    opacity: 0;
+    box-shadow: 0 0 0 10px rgba(59, 130, 246, 0);
+  }
+
+  100% {
+    transform: scale(0.95);
+    opacity: 0;
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+@keyframes electric-pulse {
+  0% {
+    stroke: #e2e8f0;
+    stroke-width: 2px;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+
+  50% {
+    stroke: #fbbf24;
+    stroke-width: 3px;
+    filter: drop-shadow(0 0 4px #fbbf24);
+  }
+
+  100% {
+    stroke: #e2e8f0;
+    stroke-width: 2px;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+
+.ease-spring {
+  transition-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+/* --- FLOW ANIMATION VARIANTS --- */
+
+/* 1. Standard (Tech/Data/Logic) */
+.animate-flow-dash {
+  animation: flow 1s linear infinite;
+  stroke-dasharray: 6 6;
+}
+
+/* 2. Liquid (Water/Blood/Oil/Nature) */
+.animate-flow-liquid {
+  animation: flow 1.5s linear infinite;
+  stroke-dasharray: 10 5, 2 5;
+  /* More organic pattern */
+  stroke-linecap: round;
+}
+
+/* 3. Electric (Circuits/Nerves/Energy) */
+.animate-flow-electric {
+  animation: electric-pulse 0.5s ease-in-out infinite alternate, flow 0.2s linear infinite;
+  stroke-dasharray: 2 10;
+  /* Sparks */
+}
+
+/* --- PULSE SEQUENCE --- */
+.animate-pulse-ordered {
+  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+body {
+  font-family: 'Outfit', sans-serif;
+  overflow-x: hidden;
+  width: 100%;
+  position: relative;
+}
+
+#root {
+  overflow-x: hidden;
+  width: 100%;
+}
+
+/* Fix for mobile text selection on long press */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
